@@ -283,16 +283,23 @@ function doMove(u,i){const r=reach(u);if(!r.D.has(i))return false;delete u.gd;co
  u.moved=true;remember(u.o);EV.push({k:'move',id:u.id,path,dv:u.dv,o:u.o});if(trap){u.acted=true;EV.push({k:'trap',i:ix(u.x,u.y),p:u.o})}return{from,found:n+trap}}
 /* Standing orders: march to a far tile over several turns, or guard until a rival comes near */
 const foeNear=(u,n)=>S.units.some(v=>v.o!==u.o&&v.o>=0&&hostile(u.o,v.o)&&dist(u,v)<=n&&visible(u.o,v));
-const needsOrders=u=>!u.acted&&(!u.auto||u.auto>1)&&!staffing(u)&&u.go==null&&!(u.gd&&!foeNear(u,5));
+const needsOrders=u=>!u.acted&&(!u.auto||u.auto>1)&&!staffing(u)&&!(u.auto===2&&workGain(u,ix(u.x,u.y))>0)&&u.go==null&&!(u.gd&&!foeNear(u,5));
 function route(u,goal){const f=spread(u,999,true);if(!f.D.has(goal))return null;const path=[goal];let j=goal;while(f.P.has(j)){j=f.P.get(j);path.unshift(j)}return{path,turns:Math.max(1,Math.ceil(f.D.get(goal)/moveOf(u)))}}
 function march(u){if(u.go==null||u.moved||u.acted)return false;const here=ix(u.x,u.y),fresh=u.gn;delete u.gn;if(here===u.go||!fresh&&foeNear(u,4)){delete u.go;return false}
  const g=xy(u.go),F=spread({...u,x:g.x,y:g.y},999,true).D;let b=here,bd=F.get(here)??1e9;for(const i of reach(u).D.keys()){const d=F.get(i)??1e9;if(d<bd){bd=d;b=i}}
  if(b===here){delete u.go;return false}const go=u.go;doMove(u,b);if(b===go||foeNear(u,4))delete u.go;return true}
 /* Automatic scouts explore, automatic infantry forage. Both stop when a rival is close. */
 function frontier(u,F){const P=S.players[u.o],seen=P.seen;P.goals=P.goals||[];for(const i of F.keys())if(!seen[i]&&!P.goals.some(g=>typeof g==='number'&&dist(xy(g),xy(i))<7))return i;for(const i of F.keys())if(!seen[i])return i;return null}
-/* Auto forage: collect the nearest ripe food or salvage it can reach this turn, otherwise stay put and ask the player for orders. It keeps foraging from wherever it is moved */
+/* What a worker would add each turn at a mine or deposit this player owns */
+function workGain(u,i){const s=S.sites[i],P=S.players[u.o];if(!s||s.owner!==u.o||!labors(u)||s.type!=='mine'&&s.type!=='vein')return 0;const m=u.role==='mach';if(s.type==='vein')return(m?2:1)-(P.age>5?1:0);const full=3+P.age+(has(u.o,'tools')?1:0),a=P.age<4?0:P.age<6?full>>1:full;return full+(m?3:P.age>5?2:0)-a-(has(u.o,'auto')?3:0)}
+/* With nothing to forage: walk to the nearest open mine or deposit and work it. One forager per site, and never next to a rival */
+function workStep(u){const h=ix(u.x,u.y),at=S.sites[h];if(canCap(u)&&at.cp<cpMax(at))return false;
+ const open=i=>{const v=unitAt(i);return(!v||v===u)&&workGain(u,i)>0&&!foeNear({...u,x:i%S.w,y:i/S.w|0},3)&&!S.units.some(w=>w!==u&&w.o===u.o&&(w.auto===2&&w.wk===i||w.go===i))};
+ if(open(h)){u.wk=h;return true}const F=spread(u,999,true);let g=null,b=1e9;for(const i of mySites(u.o,'mine','vein').map(Number)){const d=F.D.get(i);if(d!=null&&open(i)&&(i===u.wk?0:d)<b){b=i===u.wk?0:d;g=i}}
+ if(g==null){delete u.wk;return false}u.wk=g;aiGo(u,g,F.P);if(ix(u.x,u.y)===h)return false;u.acted=u.moved=true;return true}
+/* Auto forage: collect the nearest ripe food or salvage it can reach this turn, otherwise work the nearest open mine or deposit. With neither it stays put and asks the player for orders. It keeps foraging from wherever it is moved */
 function forageStep(u){const P=S.players[u.o];let g=null,b=1e9;for(const[i,d]of reach(u).D){const t=S.tiles[i];if(t.fg&&t.rg<=0&&P.seen[i]&&!P.goals.includes(i)&&d<b){b=d;g=i}}
- if(g==null)return false;P.goals.push(g);if(g!==ix(u.x,u.y))doMove(u,g);if(canForage(u))doForage(u);return true}
+ if(g==null)return workStep(u);delete u.wk;P.goals.push(g);if(g!==ix(u.x,u.y))doMove(u,g);if(canForage(u))doForage(u);return true}
 /* Burn: clear trees or a berry bush for good, leaving open plains and a little food */
 const BURN=2,BURNCOST=[0,2],canBurn=u=>{const i=ix(u.x,u.y),t=S.tiles[i];return labors(u)&&!S.sites[i]&&(t.t==='forest'||t.fg==='berry'&&t.rg<=0)};
 function doBurn(u){siteTick++;if(!afford(u.o,BURNCOST))return;pay(u.o,BURNCOST);const i=ix(u.x,u.y),t=S.tiles[i];t.t='plain';t.fg=null;t.rg=0;S.players[u.o].food+=BURN;u.acted=u.moved=true;EV.push({k:'burn',i,p:u.o})}

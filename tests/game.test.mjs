@@ -39,3 +39,13 @@ test('a unit holding a city does not leave it to attack',()=>{const G=new Functi
  G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,c=+Object.keys(S.sites).find(i=>S.sites[i].type==='cap'&&S.sites[i].owner===0),x=c%S.w,y=c/S.w|0;S.units=[];
  for(let a=1;a<4;a++)S.tiles[c+a]={t:'plain',fg:null,rg:0};delete S.sites[c+1];delete S.sites[c+2];delete S.sites[c+3];
  const g=G.addUnit(0,'inf',1,c);g.moved=g.acted=false;const e=G.addUnit(1,'inf',1,c+3);assert.equal(G.autoTarget(g),null);e.x=x+1;assert.equal(G.autoTarget(g).e,e)});
+test('auto forage works open mines when there is nothing to forage',()=>{const G=new Function(engine+';return{newGame,addUnit,autoStep,needsOrders,endTurn,get S(){return S}}')();
+ G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,at=(x,y)=>y*S.w+x,mine=Object.values(S.sites).find(s=>s.type==='mine');S.units=[];
+ for(let y=1;y<24;y++)for(let x=1;x<24;x++){S.tiles[at(x,y)]={t:'plain',fg:null,rg:0};delete S.sites[at(x,y)];S.players[0].seen[at(x,y)]=1}
+ const put=(x,y,o)=>{S.sites[at(x,y)]={...mine,owner:o}},mk=(x,y)=>{const u=G.addUnit(0,'inf',1,at(x,y));u.auto=2;u.moved=u.acted=false;return u},ready=()=>{for(const u of S.units)u.moved=u.acted=false};
+ put(10,12,-1);const a=mk(10,10),b=mk(10,11);assert.equal(G.autoStep(a),false);assert.ok(G.needsOrders(a));/* never captures */
+ put(16,10,0);put(10,18,0);for(let t=0;t<6;t++){ready();G.autoStep(a);G.autoStep(b)}
+ assert.deepEqual([a,b].map(u=>at(u.x,u.y)).sort((x,y)=>x-y),[at(16,10),at(10,18)]);/* one each */ready();assert.ok(!G.needsOrders(a)&&!G.needsOrders(b));
+ const w=[a,b].find(u=>u.x===16);S.tiles[at(15,10)].fg='berry';G.autoStep(w);assert.equal(at(w.x,w.y),at(15,10));assert.ok(w.acted&&S.tiles[at(15,10)].rg>0);/* forage first */
+ ready();G.autoStep(w);assert.equal(at(w.x,w.y),at(16,10));/* and back to the mine */
+ ready();const e=G.addUnit(1,'inf',1,at(18,10));w.x=10;w.y=10;delete w.wk;S.units=[w,e];b.x=10;G.autoStep(w);assert.ok(w.wk!==at(16,10));/* not beside a rival */});
