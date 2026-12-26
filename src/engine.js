@@ -304,11 +304,14 @@ function doMerge(a,b){leave(a);b.hp=Math.min(10,b.hp+a.hp);b.xp=Math.max(a.xp||0
 /* Only a unit that has done nothing this turn can be scrapped */
 const canScrap=u=>!u.moved&&!u.acted&&!cargo(u).length;
 function doScrap(u){if(!canScrap(u))return;leave(u);S.units=S.units.filter(v=>v!==u)}
-function kill(u,by){leave(u);S.units=S.units.filter(v=>v!==u);if(u.o<0&&by>=0){const P=S.players[by];P.food+=8;P.ore+=4;EV.push({k:'pop',i:ix(u.x,u.y),t:'+8 food  +4 ore',p:by})}
+function kill(u,by){leave(u);if(u.o>=0)stat(u.o).lost++;S.units=S.units.filter(v=>v!==u);if(u.o<0&&by>=0){const P=S.players[by];P.food+=8;P.ore+=4;EV.push({k:'pop',i:ix(u.x,u.y),t:'+8 food  +4 ore',p:by})}
  if(by>=0){S.players[by].kills++;award(by,u.o<0?PTS.wild:PTS.kill,ix(u.x,u.y))}}
-/* Each human player keeps a short record of their own fights: x is damage to the other side, y damage to them */
+/* Match statistics for tuning the game, kept for every player: when each age began (turn, seconds played), units trained by kind, units lost, places taken, and a snapshot of everyone every 10 turns */
+const secs=()=>Math.round((S.ms||0)/1000),stat=p=>S.players[p].an=S.players[p].an||{ages:[],tr:{},lost:0,caps:0};
+const snapStats=()=>{(S.tl=S.tl||[]).push([S.turn,secs(),S.players.map(q=>q.alive?[q.age,mySites(q.id).length,count(q.id),q.kills]:0)])};
+/* Each human player keeps a short record of their own fights, captures and new ages: x is damage to the other side, y damage to them */
 const card=u=>({r:u.role,a:u.age,o:u.o,x:u.xp||0});
-function note(p,e){const P=S.players[p];if(p<0||P.ai)return;P.log=[...(P.log||[]).slice(-59),{t:S.turn,...e}];P.lc=(P.lc||0)+(e.w==='def'?1:0)}
+function note(p,e){const P=S.players[p];if(p<0||P.ai)return;P.log=[...(P.log||[]).slice(-119),{t:S.turn,...e}];P.lc=(P.lc||0)+(e.w==='def'?1:0)}
 function doAttack(a,d){const from=ix(a.x,a.y),A={...a},B={...d},[x,y]=forecast(a,d,from);d.hp-=x;a.hp-=y;spend(a);if(y)spend(d);a.acted=a.moved=true;a.xp=(a.xp||0)+1+(d.hp<=0?2:0);d.xp=(d.xp||0)+(y?1:0)+(a.hp<=0?2:0);charge(a.o,x*ROLE[d.role].v*.5+y*ROLE[a.role].v*.7);charge(d.o,x*ROLE[d.role].v*.7+y*ROLE[a.role].v*.5);
  EV.push({k:'fight',a:A,d:B,x,y,ta:S.tiles[from].t,td:S.tiles[ix(d.x,d.y)].t});
  note(a.o,{w:'att',me:card(A),foe:card(B),x,y,k:d.hp<=0?1:0,l:a.hp<=0?1:0,i:ix(d.x,d.y)});note(d.o,{w:'def',me:card(B),foe:card(A),x:y,y:x,k:a.hp<=0?1:0,l:d.hp<=0?1:0,i:ix(d.x,d.y)});
@@ -316,9 +319,9 @@ function doAttack(a,d){const from=ix(a.x,a.y),A={...a},B={...d},[x,y]=forecast(a
 const canCap=u=>{const s=S.sites[ix(u.x,u.y)];return!!s&&s.owner!==u.o&&takes(u)&&hostile(u.o,s.owner)&&!hidden(u.o,ix(u.x,u.y))};
 function doCapture(u){const i=ix(u.x,u.y),s=S.sites[i];s.cp-=u.hp;u.acted=u.moved=true;
  if(s.cp>0){EV.push({k:'pop',i,t:'Capturing, '+s.cp+' left',p:u.o});return}
- const old=s.owner,watch=S.players.filter(q=>canSee(q.id,i)).map(q=>q.id);siteTick++;if(isCity(s)&&old>=0){s.lv=Math.max(1,(s.lv||1)-1);s.gr=0;if(s.b&&s.b.length)s.b=s.b.slice(0,Math.min(s.lv,s.b.length-1))}s.cp=cpMax(s);s.owner=u.o;see(u.o,u.x,u.y,3);EV.push({k:'cap',i,o:u.o,type:s.type});
+ const old=s.owner,watch=S.players.filter(q=>canSee(q.id,i)).map(q=>q.id);siteTick++;if(isCity(s)&&old>=0){s.lv=Math.max(1,(s.lv||1)-1);s.gr=0;if(s.b&&s.b.length)s.b=s.b.slice(0,Math.min(s.lv,s.b.length-1))}s.cp=cpMax(s);s.owner=u.o;see(u.o,u.x,u.y,3);EV.push({k:'cap',i,o:u.o,type:s.type});stat(u.o).caps++;note(u.o,{w:'cap',ty:s.type,vk:s.k,from:old,me:card(u),i});
  for(const q of watch)(S.players[q].mem=S.players[q].mem||{})[i]=snap(s);if(s.type==='cap'&&old>=0){eliminate(old,u.o);award(u.o,PTS.cap,i)}checkWin()}
-function eliminate(p,by){siteTick++;if(!S.players[p].alive)return;S.players[p].alive=false;S.units=S.units.filter(u=>u.o!==p);for(const i of mySites(p))S.sites[i].owner=by;EV.push({k:'say',t:S.players[p].name+' has fallen'});tidyPacts()}
+function eliminate(p,by){siteTick++;if(!S.players[p].alive)return;S.players[p].alive=false;stat(p).out=[S.turn,by];S.units=S.units.filter(u=>u.o!==p);for(const i of mySites(p))S.sites[i].owner=by;EV.push({k:'say',t:S.players[p].name+' has fallen'});tidyPacts()}
 const FORAGE={berry:{n:'Berries',f:6,o:0},game:{n:'Wild game',f:9,o:0},scrap:{n:'Salvage',f:0,o:7}};
 const canForage=u=>{const t=S.tiles[ix(u.x,u.y)];return!!t.fg&&t.rg<=0&&labors(u)};
 function forageYield(u){const F=FORAGE[S.tiles[ix(u.x,u.y)].fg],b=S.players[u.o].age-1+(has(u.o,'tools')?3:0)+(has(u.o,'fire')?3:0);const k=u.role==='mach'?2:1;return[F.f?(F.f+b)*k:0,F.o?(F.o+b)*k:0]}
@@ -338,11 +341,11 @@ function dock(i){const{x,y}=xy(i);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])if
 const roles=(p,i)=>Object.keys(ROLE).filter(r=>ROLE[r].a<=S.players[p].age&&r!=='plane'&&(i!=null&&S.sites[i].type==='port')===sails(r));
 /* The settlement that serves a unit: under it, or beside it for ships */
 function berth(u){const ok=i=>{const s=S.sites[i];return s&&s.owner===u.o&&(sails(u)?s.type==='port':s.type==='cap'||s.type==='base')};if(!sails(u))return ok(ix(u.x,u.y));return[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inb(u.x+a,u.y+b)&&ok(ix(u.x+a,u.y+b)))}
-function doTrain(p,i,role){const c=cost(p,role,null,i);if(!canTrain(p,i)||!afford(p,c)||count(p)>=supply(p))return false;const at=sails(role)?dock(i):i;if(at<0)return false;pay(p,c);if(sails(role))S.sites[i].pt=S.turn;const nu=addUnit(p,role,S.players[p].age,at,true);if(hasB(S.sites[i],'barracks'))nu.xp=3;if(role==='sub')nu.dv=1;const K=S.players[p].st;K.k=K.k||[];if(!K.k.includes(role))K.k.push(role);EV.push({k:'train',i});return true}
+function doTrain(p,i,role){const c=cost(p,role,null,i);if(!canTrain(p,i)||!afford(p,c)||count(p)>=supply(p))return false;const at=sails(role)?dock(i):i;if(at<0)return false;pay(p,c);if(sails(role))S.sites[i].pt=S.turn;const nu=addUnit(p,role,S.players[p].age,at,true);if(hasB(S.sites[i],'barracks'))nu.xp=3;if(role==='sub')nu.dv=1;const K=S.players[p].st;K.k=K.k||[];if(!K.k.includes(role))K.k.push(role);const tr=stat(p).tr;tr[role]=(tr[role]||0)+1;EV.push({k:'train',i});return true}
 const upCost=u=>has(u.o,'nano')?[0,0]:cost(u.o,u.role).map(v=>Math.ceil(v/2));
 const canUp=u=>u.o>=0&&u.age<S.players[u.o].age&&berth(u);
 function doUp(u){pay(u.o,upCost(u));S.players[u.o].st.u=(S.players[u.o].st.u||0)+1;u.age=S.players[u.o].age;u.acted=u.moved=true;EV.push({k:'pop',i:ix(u.x,u.y),t:uname(u),p:u.o})}
-function doAdvance(p,n){const P=S.players[p];pay(p,ageCost(p));P.inn.push(INN[P.age][n].k);if(P.mat)P.mat[P.age]=0;P.dd=[];P.age++;EV.push({k:'age',p,age:P.age});award(p,S.players.some(q=>q.id!==p&&q.age>=P.age)?PTS.age:PTS.first)}
+function doAdvance(p,n){const P=S.players[p];pay(p,ageCost(p));P.inn.push(INN[P.age][n].k);if(P.mat)P.mat[P.age]=0;P.dd=[];P.age++;EV.push({k:'age',p,age:P.age});stat(p).ages.push([P.age,S.turn,secs()]);note(p,{w:'age',g:P.age,i:mySites(p,'cap')[0]});award(p,S.players.some(q=>q.id!==p&&q.age>=P.age)?PTS.age:PTS.first)}
 function canStrike(p){const P=S.players[p];return P.age===7&&S.turn>=P.nextStrike&&afford(p,strikeCost(p))}
 const domed=(p,i)=>Object.entries(S.sites).some(([j,s])=>s.owner>=0&&s.owner!==p&&hasB(s,'dome')&&dist(xy(+j),xy(i))<=3);
 function doStrike(p,i){pay(p,strikeCost(p));siteTick++;S.players[p].nextStrike=S.turn+(has(p,'orbit')?1:3);const c=xy(i);EV.push({k:'strike',i});
@@ -362,7 +365,7 @@ function startTurn(){const p=S.cur,P=S.players[p];remember(p);
 /* Ending a turn on your own land heals: 4 HP in a city (or docked beside one), 2 on any other property */
 function restHeal(u){const s=S.sites[ix(u.x,u.y)];if(berth(u))return 4+(hasB(s,'hospital')?3:0);return s&&s.owner===u.o?2:0}
 function rest(p){const L=[];for(const u of S.units)if(u.o===p&&sails(u)&&berth(u))resupply(u);for(const u of S.units)if(u.o===p&&u.hp<10){const n=Math.min(10-u.hp,restHeal(u));if(n>0){u.hp+=n;L.push([ix(u.x,u.y),n])}}if(L.length)EV.push({k:'heal',p,L})}
-function endTurn(){let n=S.cur;rest(n);for(const q of S.players)if(q.alive)remember(q.id);const round=S.turn;S.players[n].inbox=[];for(const i of mySites(n,'relic'))award(n,relicWorth(i),i);do{n++;if(n>=S.players.length){n=0;S.turn++;for(const t of S.tiles)if(t.rg>0)t.rg--}}while(!S.players[n].alive);S.cur=n;if(S.turn>round)tidyPacts();if(S.turn>round)checkPoints();if(!S.over)startTurn()}
+function endTurn(){let n=S.cur;rest(n);for(const q of S.players)if(q.alive)remember(q.id);const round=S.turn;S.players[n].inbox=[];for(const i of mySites(n,'relic'))award(n,relicWorth(i),i);do{n++;if(n>=S.players.length){n=0;S.turn++;for(const t of S.tiles)if(t.rg>0)t.rg--}}while(!S.players[n].alive);S.cur=n;if(S.turn>round&&S.turn%10===0)snapStats();if(S.turn>round)tidyPacts();if(S.turn>round)checkPoints();if(!S.over)startTurn()}
 
 function newGame(defs,seed,opt={}){const n=defs.length,size=opt.size||0,w=[48,72,100][size],M=[5,7,9][size],four=n>2;
  for(let tries=0;tries<200;tries++){

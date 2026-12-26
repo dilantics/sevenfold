@@ -14,3 +14,11 @@ test('a points match ends with a winner',()=>{assert.ok(play('points',40,140).S.
 test('units out of sight stay hidden',()=>{const G=load();G.newGame([0,1].map(fac=>({name:'P'+fac,ai:1,fac})),5,{size:0,mode:'conquest',rounds:0});
  for(const u of G.S.units)if(u.o===1)assert.equal(G.visible(0,u),false)});
 test('every script in the built page parses',()=>{const s=[...readFileSync(new URL('../index.html',import.meta.url),'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)];assert.equal(s.length,3);for(const m of s)new Script(m[1])});
+test('the log keeps your own captures and new ages, and nobody else\'s',()=>{const G=new Function(engine+';return{newGame,doCapture,doAdvance,addUnit,get S(){return S}}')();
+ G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0,mode:'conquest',rounds:0});const S=G.S,free=Object.keys(S.sites).map(Number).filter(i=>S.sites[i].type==='base'&&S.sites[i].owner<0);
+ const take=(o,i)=>{const u=G.addUnit(o,'inf',1,i);while(S.sites[i].owner!==o)G.doCapture(u)};take(0,free[0]);take(1,free[1]);
+ Object.assign(S.players[0],{food:999,ore:999});G.doAdvance(0,0);
+ assert.deepEqual(S.players[0].log.map(e=>[e.w,e.t,e.ty||e.g]),[['cap',1,'base'],['age',1,2]]);assert.equal(S.players[1].log,undefined)});
+test('match statistics follow every player',()=>{const S=play('conquest',30,9).S;assert.deepEqual(S.tl.map(t=>t[0]),[10,20,30]);
+ for(const p of S.players)assert.deepEqual((p.an?.ages||[]).map(a=>a[0]),Array.from({length:p.age-1},(_,i)=>i+2));
+ assert.ok(S.players.some(p=>p.an.caps>0&&Object.keys(p.an.tr).length>0))});
