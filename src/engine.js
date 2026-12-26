@@ -220,6 +220,11 @@ const fuel=u=>u.fu??FUEL[u.role],ammo=u=>AMMO[u.role]?u.am??AMMO[u.role]:99;
 const spend=u=>{if(AMMO[u.role])u.am=ammo(u)-1};
 const resupply=u=>{delete u.fu;delete u.am;if(u.role==='carrier')u.sp=4};
 /* a unit shows only while in view; a dived submarine only to someone right beside it */
+/* Everywhere unit e could go and strike on its next turn, using only what player p can see: move is where it could stand, hit is what it could then attack */
+function threat(p,e){const D=spread(e,moveOf(e),false,S.units.filter(v=>v===e||visible(p,v))).D,home=ix(e.x,e.y),move=new Set(),hit=new Set(),seen=S.players[p].seen;
+ for(const i of D.keys()){const v=unitAt(i);if(seen[i]&&(v===e||!v||!visible(p,v)))move.add(i)}
+ const armed=S.units.some(v=>v.o===p&&canHit(e,{...v,dv:0})),R=range(e);if(armed)for(const i of planted(e)?[home]:move){const{x,y}=xy(i);for(let b=-R[1];b<=R[1];b++)for(let a=-R[1];a<=R[1];a++){const d=Math.abs(a)+Math.abs(b);if(d>=R[0]&&d<=R[1]&&inb(x+a,y+b))hit.add(ix(x+a,y+b))}}
+ return{move,hit,armed}}
 const visible=(p,u)=>u.o===p||canSee(p,ix(u.x,u.y))&&(!u.dv||S.units.some(v=>v.o===p&&dist(v,u)<=1));
 const HOLD={ship:[1,u=>takes(u)],lander:[2,u=>!flies(u)&&!sails(u)],cruiser:[2,u=>u.role==='heli'],carrier:[2,u=>flies(u)]};
 const cargo=u=>u.cg||[];
@@ -245,8 +250,8 @@ function forecast(a,d,from){const dealt=damage(a,d);const near=dist(xy(from),d)=
  const back=dealt<d.hp&&near&&!indirect(d)&&canHit(d,a)?damage(d,a,from,d.hp-dealt):0;return[dealt,back]}
 function stepCost(u,i){const t=S.tiles[i];if(flies(u))return 1;if(sails(u))return t.t==='water'?1:99;if(t.t==='water')return 99;if(t.r)return .5;if(S.sites[i])return 1;const T=TERR[t.t];if(u.role==='scout'&&t.t!=='water')return 1;return(onFoot(u)?T.c:T.q)||99}
 function moveOf(u){return ROLE[u.role].m+(u.role==='fast'&&has(u.o,'wheel')?1:0)+(sails(u)&&has(u.o,'sail')?2:0)+(fac(u.o)===1&&sails(u)?2:0)+(fac(u.o)===1&&powered(u.o)?2:0)+(ROLE[u.role].g===1&&has(u.o,'rail')?1:0)+(u.age>4?1:0)+(u.age>6?1:0)}
-function spread(u,limit,ignore){const D=new Map([[ix(u.x,u.y),0]]),P=new Map(),B=[[ix(u.x,u.y)]],n=S.w;
- const occ=new Map((ignore||u.o<0?S.units:S.units.filter(v=>visible(u.o,v))).map(v=>[v.y*n+v.x,v]));
+function spread(u,limit,ignore,known){const D=new Map([[ix(u.x,u.y),0]]),P=new Map(),B=[[ix(u.x,u.y)]],n=S.w;
+ const occ=new Map((known||(ignore||u.o<0)?known||S.units:S.units.filter(v=>visible(u.o,v))).map(v=>[v.y*n+v.x,v]));
  for(let d=0;d<B.length;d++)for(const i of B[d]||[]){if(D.get(i)!==d/2)continue;const x=i%n;
   for(const j of[x<n-1?i+1:-1,x?i-1:-1,i+n<n*n?i+n:-1,i-n]){if(j<0)continue;if(!ignore){const o=occ.get(j);if(o&&o.o!==u.o&&(o.o<0||pact(o.o,u.o).s!=='ally'))continue}
    const c=stepCost(u,j),e=d/2+c;if(c<99&&e<=limit&&!(D.get(j)<=e)){D.set(j,e);P.set(j,i);(B[e*2]=B[e*2]||[]).push(j)}}}
@@ -278,7 +283,7 @@ function doMove(u,i){const r=reach(u);if(!r.D.has(i))return false;delete u.gd;co
  u.moved=true;remember(u.o);EV.push({k:'move',id:u.id,path,dv:u.dv,o:u.o});if(trap){u.acted=true;EV.push({k:'trap',i:ix(u.x,u.y),p:u.o})}return{from,found:n+trap}}
 /* Standing orders: march to a far tile over several turns, or guard until a rival comes near */
 const foeNear=(u,n)=>S.units.some(v=>v.o!==u.o&&v.o>=0&&hostile(u.o,v.o)&&dist(u,v)<=n&&visible(u.o,v));
-const needsOrders=u=>!u.acted&&(!u.auto||u.auto===2)&&!staffing(u)&&u.go==null&&!(u.gd&&!foeNear(u,5));
+const needsOrders=u=>!u.acted&&(!u.auto||u.auto>1)&&!staffing(u)&&u.go==null&&!(u.gd&&!foeNear(u,5));
 function route(u,goal){const f=spread(u,999,true);if(!f.D.has(goal))return null;const path=[goal];let j=goal;while(f.P.has(j)){j=f.P.get(j);path.unshift(j)}return{path,turns:Math.max(1,Math.ceil(f.D.get(goal)/moveOf(u)))}}
 function march(u){if(u.go==null||u.moved||u.acted)return false;const here=ix(u.x,u.y);if(here===u.go||foeNear(u,4)){delete u.go;return false}
  const g=xy(u.go),F=spread({...u,x:g.x,y:g.y},999,true).D;let b=here,bd=F.get(here)??1e9;for(const i of reach(u).D.keys()){const d=F.get(i)??1e9;if(d<bd){bd=d;b=i}}
@@ -291,10 +296,23 @@ function forageStep(u){const P=S.players[u.o];let g=null,b=1e9;for(const[i,d]of 
 /* Burn: clear trees or a berry bush for good, leaving open plains and a little food */
 const BURN=2,BURNCOST=[0,2],canBurn=u=>{const i=ix(u.x,u.y),t=S.tiles[i];return labors(u)&&!S.sites[i]&&(t.t==='forest'||t.fg==='berry'&&t.rg<=0)};
 function doBurn(u){siteTick++;if(!afford(u.o,BURNCOST))return;pay(u.o,BURNCOST);const i=ix(u.x,u.y),t=S.tiles[i];t.t='plain';t.fg=null;t.rg=0;S.players[u.o].food+=BURN;u.acted=u.moved=true;EV.push({k:'burn',i,p:u.o})}
-function autoStep(u){if(!u.auto||u.moved||u.acted)return false;const P=S.players[u.o];if(P.tt!==S.turn){P.tt=S.turn;P.goals=[]}if(foeNear(u,3)){delete u.auto;return false}
+function autoStep(u){if(!u.auto||u.moved||u.acted)return false;if(u.auto===3)return attackStep(u);const P=S.players[u.o];if(P.tt!==S.turn){P.tt=S.turn;P.goals=[]}if(foeNear(u,3)){delete u.auto;return false}
  if(labors(u)&&u.auto===2)return forageStep(u);if(u.role!=='scout'){delete u.auto;return false}const F=spread(u,90,true),g=frontier(u,F.D);if(g==null){delete u.auto;return false}P.goals.push(g);aiGo(u,g,F.P);return true}
+/* The best square to hit e from this turn, or -1 */
+function spotFor(u,e,D){if(u.acted)return -1;const R=range(u),h=ix(u.x,u.y),d=dist(u,e);if(d>moveOf(u)*2+R[1]||!canHit(u,e))return -1;if(planted(u))return !u.moved&&d>=R[0]&&d<=R[1]?h:-1;if(d>=R[0]&&d<=R[1])return h;if(u.moved)return -1;let b=-1,bs=-1;for(const[i,c]of D||reach(u).D){{const q=dist(xy(i),e);if(q>R[1]||q<R[0])continue}const v=stars(i,u)*10-c;if(b<0||v>bs){bs=v;b=i}}return b}
+/* Auto attack: go for the most expensive enemy in reach that this kind of unit is good against, or failing that the most expensive one it can hit. With nothing in reach it heads for the nearest visible rival it is good against, or the nearest it can hit. With none in sight it stays put and asks for orders.
+   It never walks off a city it is holding or a capture it has begun, leaves mine workers alone, and skips a fight it would not survive unless the target falls too */
+const TOP={},worth=e=>(ROLE[e.role].f+ROLE[e.role].o)*(1+.45*(e.age-1)),armed=r=>(TOP[r]??=Math.max(...COLS.filter(c=>!wild(c)).map(c=>HIT[r][c]||0)))>=40,goodVs=(u,e)=>armed(u.role)&&hitOf(u,e)>=TOP[u.role]*.57;
+const holds=u=>{const s=S.sites[ix(u.x,u.y)];return!flies(u)&&!!s&&(s.owner===u.o&&isCity(s)||canCap(u)&&s.cp<cpMax(s))};
+function autoTarget(u){if(u.moved||u.acted||staffing(u))return null;const h=ix(u.x,u.y),D=holds(u)?new Map([[h,0]]):reach(u).D;let b=null;
+ for(const e of S.units){if(e.o===u.o||!hostile(u.o,e.o)||!visible(u.o,e))continue;const at=spotFor(u,e,D);if(at<0)continue;const[x,y]=forecast(u,e,at);if(y>=u.hp&&x<e.hp)continue;const c=[goodVs(u,e)?1:0,worth(e),x,-e.id];const k=b?c.findIndex((v,i)=>v!==b.c[i]):0;if(!b||c[k]>b.c[k])b={e,at,c}}return b}
+function autoGoal(u){if(u.moved||u.acted||staffing(u)||holds(u)||sails(u)&&fuel(u)<20)return -1;const h=ix(u.x,u.y),L=S.units.filter(e=>e.o>=0&&e.o!==u.o&&visible(u.o,e)&&canHit(u,e)).map(e=>({e,g:goodVs(u,e)?0:1,d:dist(u,e)})).sort((a,b)=>a.g-b.g||a.d-b.d).slice(0,6);if(!L.length)return -1;const D=reach(u).D;
+ for(const{e}of L){const F=spread({...u,x:e.x,y:e.y},999,true).D;if(!F.has(h))continue;let b=h,bd=F.get(h);for(const i of D.keys()){const d=F.get(i)??1e9;if(d<bd){bd=d;b=i}}if(b!==h)return b}return -1}
+function attackStep(u){const t=autoTarget(u);if(!t){const g=autoGoal(u);if(g<0)return false;delete u.gd;return!!doMove(u,g)}delete u.gd;if(t.at!==ix(u.x,u.y)){if(!doMove(u,t.at))return false;if(u.acted||ix(u.x,u.y)!==t.at||!canHit(u,t.e))return true}doAttack(u,t.e);return true}
+/* Units that can be hit back go last, once the long guns have softened things up */
+const autoOrder=L=>L.sort((a,b)=>(b.auto===3&&indirect(b))-(a.auto===3&&indirect(a)));
 const squad=u=>S.units.filter(v=>v.o===u.o&&dist(u,v)<=4&&!v.acted&&!v.auto&&!staffing(v)&&sails(v)===sails(u));
-function groupMarch(L,goal){const g=xy(goal),spots=[];for(let r=0;r<7;r++)for(let b=-r;b<=r;b++)for(const a of new Set([r-Math.abs(b),Math.abs(b)-r]))if(inb(g.x+a,g.y+b))spots.push(ix(g.x+a,g.y+b));let n=0;
+function groupMarch(L,goal){const g=xy(goal),spots=[];for(let r=0,m=Math.max(7,Math.ceil(Math.sqrt(L.length))+4);r<m;r++)for(let b=-r;b<=r;b++)for(const a of new Set([r-Math.abs(b),Math.abs(b)-r]))if(inb(g.x+a,g.y+b))spots.push(ix(g.x+a,g.y+b));let n=0;
  for(const v of L){const F=spread(v,999,true).D,k=spots.findIndex(i=>F.has(i)&&(!unitAt(i)||unitAt(i).o===v.o)&&!(wet(i)&&!sails(v)&&!flies(v)));if(k>=0){v.go=spots[k];delete v.gd;spots.splice(k,1);n++}}return n}
 /* Combine: walk onto a damaged unit of the same kind and age, pool HP up to 10, then rest */
 const alike=(a,b)=>a!==b&&a.o===b.o&&a.o>=0&&a.role===b.role&&a.age===b.age&&b.hp<10&&!cargo(a).length&&!cargo(b).length&&!a.moved&&!a.acted;

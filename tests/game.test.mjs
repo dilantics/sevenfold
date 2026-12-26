@@ -24,3 +24,18 @@ test('match statistics follow every player',()=>{const S=play('conquest',30,9).S
  assert.ok(S.players.some(p=>p.an.caps>0&&Object.keys(p.an.tr).length>0))});
 test('every map size charges the same prices',()=>{const at=size=>{const G=load();G.newGame([0,1,2,3].map(fac=>({name:'P'+fac,ai:1,fac})),5,{size});const S=G.S;return[S.pace,S.ec]};
  assert.deepEqual(at(1),at(0));assert.deepEqual(at(2),at(0))});
+test('auto attack picks the strongest enemy the unit is good against',()=>{const G=new Function(engine+';return{newGame,addUnit,autoTarget,autoStep,ix,get S(){return S}}')();
+ G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,at=(x,y)=>G.ix(x,y);S.units=[];
+ for(let y=1;y<20;y++)for(let x=1;x<20;x++){S.tiles[at(x,y)]={t:'plain',fg:null,rg:0};delete S.sites[at(x,y)];S.players[0].seen[at(x,y)]=1}
+ const mk=(o,r,x,y)=>{const u=G.addUnit(o,r,6,at(x,y));u.moved=u.acted=false;return u},bomber=mk(0,'bomb',10,10),fighter=mk(0,'air',9,10);
+ const inf=mk(1,'inf',12,10),tank=mk(1,'heavy',12,12),plane=mk(1,'bomb',8,12);
+ assert.equal(G.autoTarget(bomber).e,tank);assert.equal(G.autoTarget(fighter).e,plane);
+ S.units=S.units.filter(u=>u!==plane);assert.equal(G.autoTarget(fighter).e,tank);
+ bomber.auto=3;assert.ok(G.autoStep(bomber));assert.ok(tank.hp<10&&bomber.acted);
+ const far=mk(1,'bomb',19,19);S.units=[fighter,far];S.players[0].seen.fill(1);mk(0,'scout',18,18);fighter.auto=3;fighter.x=3;fighter.y=3;
+ assert.equal(G.autoTarget(fighter),null);assert.ok(G.autoStep(fighter));assert.ok(fighter.moved&&!fighter.acted&&fighter.x+fighter.y>6);
+ fighter.moved=false;S.units=[fighter];assert.equal(G.autoStep(fighter),false);assert.equal(fighter.moved,false)});
+test('a unit holding a city does not leave it to attack',()=>{const G=new Function(engine+';return{newGame,addUnit,autoTarget,ix,get S(){return S}}')();
+ G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,c=+Object.keys(S.sites).find(i=>S.sites[i].type==='cap'&&S.sites[i].owner===0),x=c%S.w,y=c/S.w|0;S.units=[];
+ for(let a=1;a<4;a++)S.tiles[c+a]={t:'plain',fg:null,rg:0};delete S.sites[c+1];delete S.sites[c+2];delete S.sites[c+3];
+ const g=G.addUnit(0,'inf',1,c);g.moved=g.acted=false;const e=G.addUnit(1,'inf',1,c+3);assert.equal(G.autoTarget(g),null);e.x=x+1;assert.equal(G.autoTarget(g).e,e)});
