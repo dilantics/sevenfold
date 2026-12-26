@@ -369,7 +369,7 @@ function endTurn(){let n=S.cur;rest(n);for(const q of S.players)if(q.alive)remem
 
 function newGame(defs,seed,opt={}){const n=defs.length,size=opt.size||0,w=[48,72,100][size],M=[5,7,9][size],four=n>2;
  for(let tries=0;tries<200;tries++){
-  S={v:3,mode:opt.mode||'conquest',rounds:opt.rounds||0,goal:opt.goal||0,pace:[9,13,17][size],ec:[1,1.25,1.5][size],big:1,ports:1,port2:1,cap30:1,earn:1,w,turn:1,cur:0,rng:(seed+tries*7919)>>>0,nid:1,tiles:[],sites:{},units:[],over:null,
+  S={v:3,mode:opt.mode||'conquest',rounds:opt.rounds||0,goal:opt.goal||0,pace:9,ec:1,big:1,ports:1,port2:1,cap30:1,earn:1,w,turn:1,cur:0,rng:(seed+tries*7919)>>>0,nid:1,tiles:[],sites:{},units:[],over:null,
    players:defs.map((d,i)=>({id:i,name:d.name,ai:d.ai,bonus:(d.bonus||1)*(n===3&&i===1?1.2:1),age:1,food:16,ore:10,inn:[],mat:[0,0,0,0,0,0,0],st:{},dd:[],alive:true,sci:0,fac:d.fac??i,ch:0,inbox:[],pts:0,kills:0,nextStrike:0,seen:Array(w*w).fill(0)}))};
   for(let k=0;k<9;k++)rnd();
   const orb=i=>{const{x,y}=xy(i);return four?[i,ix(w-1-y,x),ix(w-1-x,w-1-y),ix(y,w-1-x)]:[i,ix(w-1-x,w-1-y)]};

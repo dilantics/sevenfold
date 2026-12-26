@@ -22,3 +22,5 @@ test('the log keeps your own captures and new ages, and nobody else\'s',()=>{con
 test('match statistics follow every player',()=>{const S=play('conquest',30,9).S;assert.deepEqual(S.tl.map(t=>t[0]),[10,20,30]);
  for(const p of S.players)assert.deepEqual((p.an?.ages||[]).map(a=>a[0]),Array.from({length:p.age-1},(_,i)=>i+2));
  assert.ok(S.players.some(p=>p.an.caps>0&&Object.keys(p.an.tr).length>0))});
+test('every map size charges the same prices',()=>{const at=size=>{const G=load();G.newGame([0,1,2,3].map(fac=>({name:'P'+fac,ai:1,fac})),5,{size});const S=G.S;return[S.pace,S.ec]};
+ assert.deepEqual(at(1),at(0));assert.deepEqual(at(2),at(0))});
