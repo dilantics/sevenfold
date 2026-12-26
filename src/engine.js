@@ -285,7 +285,7 @@ function doMove(u,i){const r=reach(u);if(!r.D.has(i))return false;delete u.gd;co
 const foeNear=(u,n)=>S.units.some(v=>v.o!==u.o&&v.o>=0&&hostile(u.o,v.o)&&dist(u,v)<=n&&visible(u.o,v));
 const needsOrders=u=>!u.acted&&(!u.auto||u.auto>1)&&!staffing(u)&&u.go==null&&!(u.gd&&!foeNear(u,5));
 function route(u,goal){const f=spread(u,999,true);if(!f.D.has(goal))return null;const path=[goal];let j=goal;while(f.P.has(j)){j=f.P.get(j);path.unshift(j)}return{path,turns:Math.max(1,Math.ceil(f.D.get(goal)/moveOf(u)))}}
-function march(u){if(u.go==null||u.moved||u.acted)return false;const here=ix(u.x,u.y);if(here===u.go||foeNear(u,4)){delete u.go;return false}
+function march(u){if(u.go==null||u.moved||u.acted)return false;const here=ix(u.x,u.y),fresh=u.gn;delete u.gn;if(here===u.go||!fresh&&foeNear(u,4)){delete u.go;return false}
  const g=xy(u.go),F=spread({...u,x:g.x,y:g.y},999,true).D;let b=here,bd=F.get(here)??1e9;for(const i of reach(u).D.keys()){const d=F.get(i)??1e9;if(d<bd){bd=d;b=i}}
  if(b===here){delete u.go;return false}const go=u.go;doMove(u,b);if(b===go||foeNear(u,4))delete u.go;return true}
 /* Automatic scouts explore, automatic infantry forage. Both stop when a rival is close. */
@@ -313,7 +313,7 @@ function attackStep(u){const t=autoTarget(u);if(!t){const g=autoGoal(u);if(g<0)r
 const autoOrder=L=>L.sort((a,b)=>(b.auto===3&&indirect(b))-(a.auto===3&&indirect(a)));
 const squad=u=>S.units.filter(v=>v.o===u.o&&dist(u,v)<=4&&!v.acted&&!v.auto&&!staffing(v)&&sails(v)===sails(u));
 function groupMarch(L,goal){const g=xy(goal),spots=[];for(let r=0,m=Math.max(7,Math.ceil(Math.sqrt(L.length))+4);r<m;r++)for(let b=-r;b<=r;b++)for(const a of new Set([r-Math.abs(b),Math.abs(b)-r]))if(inb(g.x+a,g.y+b))spots.push(ix(g.x+a,g.y+b));let n=0;
- for(const v of L){const F=spread(v,999,true).D,k=spots.findIndex(i=>F.has(i)&&(!unitAt(i)||unitAt(i).o===v.o)&&!(wet(i)&&!sails(v)&&!flies(v)));if(k>=0){v.go=spots[k];delete v.gd;spots.splice(k,1);n++}}return n}
+ for(const v of L){const F=spread(v,999,true).D,k=spots.findIndex(i=>F.has(i)&&(!unitAt(i)||unitAt(i).o===v.o)&&!(wet(i)&&!sails(v)&&!flies(v)));if(k>=0){v.go=spots[k];v.gn=1;delete v.gd;spots.splice(k,1);n++}}return n}
 /* Combine: walk onto a damaged unit of the same kind and age, pool HP up to 10, then rest */
 const alike=(a,b)=>a!==b&&a.o===b.o&&a.o>=0&&a.role===b.role&&a.age===b.age&&b.hp<10&&!cargo(a).length&&!cargo(b).length&&!a.moved&&!a.acted;
 const canMerge=(a,b)=>alike(a,b)&&dist(a,b)<=moveOf(a)*2&&spread(a,moveOf(a)).D.has(ix(b.x,b.y));
