@@ -342,6 +342,8 @@ function doAttack(a,d){const from=ix(a.x,a.y),A={...a},B={...d},[x,y]=forecast(a
  note(a.o,{w:'att',me:card(A),foe:card(B),x,y,k:d.hp<=0?1:0,l:a.hp<=0?1:0,i:ix(d.x,d.y)});note(d.o,{w:'def',me:card(B),foe:card(A),x:y,y:x,k:a.hp<=0?1:0,l:d.hp<=0?1:0,i:ix(d.x,d.y)});
  if(d.hp<=0)kill(d,a.o);if(a.hp<=0)kill(a,d.o)}
 const canCap=u=>{const s=S.sites[ix(u.x,u.y)];return!!s&&s.owner!==u.o&&takes(u)&&hostile(u.o,s.owner)&&!hidden(u.o,ix(u.x,u.y))};
+/* Cities of player p with a rival's foot troops on them: who, and how many more of their turns it takes. Capital first, then the most urgent */
+function sieges(p){const L=[];for(const k of mySites(p,'cap','base')){const i=+k,s=S.sites[i],u=unitAt(i);if(u&&u.o>=0&&u.o!==p&&takes(u)&&hostile(p,u.o)&&visible(p,u))L.push({i,u,cap:s.type==='cap',n:Math.max(1,Math.ceil(s.cp/u.hp))})}return L.sort((a,b)=>b.cap-a.cap||a.n-b.n)}
 function doCapture(u){const i=ix(u.x,u.y),s=S.sites[i];s.cp-=u.hp;u.acted=u.moved=true;
  if(s.cp>0){EV.push({k:'pop',i,t:'Capturing, '+s.cp+' left',p:u.o});return}
  const old=s.owner,watch=S.players.filter(q=>canSee(q.id,i)).map(q=>q.id);siteTick++;if(isCity(s)&&old>=0){s.lv=Math.max(1,(s.lv||1)-1);s.gr=0;if(s.b&&s.b.length)s.b=s.b.slice(0,Math.min(s.lv,s.b.length-1))}s.cp=cpMax(s);s.owner=u.o;see(u.o,u.x,u.y,3);EV.push({k:'cap',i,o:u.o,type:s.type});stat(u.o).caps++;note(u.o,{w:'cap',ty:s.type,vk:s.k,from:old,me:card(u),i});

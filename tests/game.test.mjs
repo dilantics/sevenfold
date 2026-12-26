@@ -49,3 +49,7 @@ test('auto forage works open mines when there is nothing to forage',()=>{const G
  const w=[a,b].find(u=>u.x===16);S.tiles[at(15,10)].fg='berry';G.autoStep(w);assert.equal(at(w.x,w.y),at(15,10));assert.ok(w.acted&&S.tiles[at(15,10)].rg>0);/* forage first */
  ready();G.autoStep(w);assert.equal(at(w.x,w.y),at(16,10));/* and back to the mine */
  ready();const e=G.addUnit(1,'inf',1,at(18,10));w.x=10;w.y=10;delete w.wk;S.units=[w,e];b.x=10;G.autoStep(w);assert.ok(w.wk!==at(16,10));/* not beside a rival */});
+test('a rival on one of your cities is reported, capital first',()=>{const G=new Function(engine+';return{newGame,addUnit,sieges,get S(){return S}}')();
+ G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,cap=+Object.keys(S.sites).find(i=>S.sites[i].type==='cap'&&S.sites[i].owner===0),base=+Object.keys(S.sites).find(i=>S.sites[i].type==='base');S.units=[];S.sites[base].owner=0;
+ assert.equal(G.sieges(0).length,0);G.addUnit(1,'inf',1,base);G.addUnit(1,'inf',1,cap);S.sites[cap].cp=20;const L=G.sieges(0);assert.deepEqual(L.map(x=>[x.i,x.cap]),[[cap,true],[base,false]]);assert.equal(L[0].n,2);
+ S.units.pop();G.addUnit(1,'air',5,cap);assert.equal(G.sieges(0).length,1);/* aircraft can't capture */G.addUnit(0,'inf',1,base);assert.equal(G.sieges(1).length,0)});
