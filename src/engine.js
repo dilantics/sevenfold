@@ -83,7 +83,7 @@ const isIn=(...a)=>{const q=new Set(a);return u=>q.has(u.role||u)};
 const indirect=isIn('rng','siege','bship'),takes=isIn('inf','pike','shock'),labors=isIn('inf','mach'),flies=isIn('air','bomb','heli','plane'),sails=isIn('ship','lander','cruiser','bship','sub','carrier'),planted=isIn('rng','siege'),wild=isIn('beast','wolf');
 const onFoot=u=>['inf','pike','shock','scout','medic'].includes(u.role)&&!(u.role==='medic'&&u.age===6)||u.role==='rng'&&u.age<4;
 const TERR={plain:{n:'Plains',s:1,c:1,q:1},forest:{n:'Forest',s:2,c:1,q:2},hill:{n:'Hills',s:3,c:2,q:3},mtn:{n:'Mountain',s:4,c:2,q:0},ruin:{n:'Old ruins',s:2,c:1,q:2},water:{n:'Water',s:0,c:0,q:0},scorch:{n:'Scorched land',s:0,c:2,q:2}},ROAD={n:'Road',s:0};
-const SITE={cap:{n:'Capital',s:4,cp:60},base:{n:'Settlement',s:3,cp:20},mine:{n:'Mine',s:2,cp:10},farm:{n:'Farm',s:1,cp:10},relic:{n:'Relic',s:2,cp:10},vein:{n:'Deposit',s:2,cp:10},port:{n:'Seaport',s:2,cp:20}};
+const SITE={cap:{n:'Capital',s:4,cp:30},base:{n:'Settlement',s:3,cp:20},mine:{n:'Mine',s:2,cp:10},farm:{n:'Farm',s:1,cp:10},relic:{n:'Relic',s:2,cp:10},vein:{n:'Deposit',s:2,cp:10},port:{n:'Seaport',s:2,cp:20}};
 const INN=[
  [{k:'fire',n:'Fire',d:'Foraging gives 3 more'},{k:'hunt',n:'Hunting',d:'All units hit wild bands 25% harder'},{k:'clay',n:'Pottery',d:'Cities grow a third faster'},{k:'song',n:'Storytelling',d:'+1 science in every city'}],
  [{k:'irrig',n:'Irrigation',d:'Farms make +1 food'},{k:'wheel',n:'The Wheel',d:'Riders move 1 farther'},{k:'sail',n:'Sailing',d:'Ships move 2 farther'},{k:'mason',n:'Masonry',d:'Buildings cost 25% less'}],
@@ -147,7 +147,7 @@ const BLD={
  granary:{n:'Granary',c:[0,14],a:1,d:'+3 food, faster growth'},
  workshop:{n:'Workshop',c:[10,10],a:1,d:'+3 ore'},
  barracks:{n:'Barracks',c:[8,16],a:1,d:'Units trained here start as veterans'},
- walls:{n:'Walls',c:[0,24],a:2,d:'+2 defense, takes twice as long to capture'},
+ walls:{n:'Walls',c:[0,24],a:2,d:'+2 defense for units standing here'},
  library:{n:'Library',c:[14,18],a:2,d:'+3 science'},
  market:{n:'Market',c:[16,16],a:2,d:'+2 food, +2 ore, cheaper trades'},
  harbor:{n:'Fishery',c:[10,20],a:2,d:'+4 food',w:1},
@@ -155,7 +155,7 @@ const BLD={
  factory:{n:'Factory',c:[20,50],a:5,d:'+4 ore, machines cost 20% less'},
  dome:{n:'Star Dome',c:[50,70],a:6,d:'Blocks star strikes within 3 tiles'}};
 const MAXLV=6,isCity=s=>!!s&&(s.type==='cap'||s.type==='base'),hasB=(s,k)=>!!s&&!!s.b&&s.b.includes(k);
-const cpMax=s=>SITE[s.type].cp*(hasB(s,'walls')?2:1);
+const cpMax=s=>SITE[s.type].cp;
 const growNeed=s=>Math.round((s.lv||1)*10*(S.ec||1));
 const bldCost=(p,k)=>BLD[k].c.map(v=>Math.round(v*1.5*(S.ec||1)*(has(p,'mason')?.75:1)));
 const bldList=(p,i)=>Object.keys(BLD).filter(k=>BLD[k].a<=S.players[p].age&&!hasB(S.sites[i],k)&&(!BLD[k].w||coast(i)));
@@ -190,7 +190,7 @@ const DEEDS=[null,
  [D_('Build 3 farms',3,p=>mySites(p,'farm').length),D_('Hold 2 mines',2,p=>mySites(p,'mine').length),D_('Destroy 4 units',4,p=>S.players[p].kills),D_('Train 4 kinds of unit',4,kinds)],
  [D_('Hold 5 settlements',5,p=>mySites(p,'base').length),D_('Destroy 8 units',8,p=>S.players[p].kills),D_('Build 4 city buildings',4,p=>[...mySites(p,'cap'),...mySites(p,'base')].reduce((a,i)=>a+(S.sites[i].b||[]).length,0)),D_('Explore 20% of the map',20,seenPct)],
  [D_('Hold 4 mines',4,p=>mySites(p,'mine').length),D_('Destroy 15 units',15,p=>S.players[p].kills),D_('Train 7 kinds of unit',7,kinds),D_('Field 16 units at once',16,p=>mine_(p,()=>1))],
- [D_('Run 2 work machines',2,p=>mine_(p,u=>u.role==='mach')),D_('Destroy 25 units',25,p=>S.players[p].kills),D_('Upgrade 10 units',10,p=>S.players[p].st.u||0),D_('Hold 8 settlements',8,p=>mySites(p,'base').length)],
+ [D_('Run 2 work machines',2,p=>mine_(p,u=>u.role==='mach')),D_('Destroy 25 units',25,p=>S.players[p].kills),D_('Grow a city to level 4',4,p=>[...mySites(p,'cap'),...mySites(p,'base')].reduce((a,i)=>Math.max(a,S.sites[i].lv||1),0)),D_('Hold 8 settlements',8,p=>mySites(p,'base').length)],
  [D_('Fly 3 aircraft',3,p=>mine_(p,flies)),D_('Destroy 40 units',40,p=>S.players[p].kills),D_('Train 11 kinds of unit',11,kinds),D_('Explore 45% of the map',45,seenPct)]];
 const NEEDDEEDS=3;
 function deeds(p){const P=S.players[p];if(!S.earn||P.age>6)return[];P.dd=P.dd||[];return DEEDS[P.age].map((d,i)=>{const v=Math.min(d.n,d.v(p));if(v>=d.n)P.dd[i]=1;return{t:d.t,n:d.n,v:P.dd[i]?d.n:v,done:!!P.dd[i]}})}
@@ -366,7 +366,7 @@ function endTurn(){let n=S.cur;rest(n);for(const q of S.players)if(q.alive)remem
 
 function newGame(defs,seed,opt={}){const n=defs.length,size=opt.size||0,w=[48,72,100][size],M=[5,7,9][size],four=n>2;
  for(let tries=0;tries<200;tries++){
-  S={v:3,mode:opt.mode||'conquest',rounds:opt.rounds||0,goal:opt.goal||0,pace:[9,13,17][size],ec:[1,1.25,1.5][size],big:1,ports:1,port2:1,earn:1,w,turn:1,cur:0,rng:(seed+tries*7919)>>>0,nid:1,tiles:[],sites:{},units:[],over:null,
+  S={v:3,mode:opt.mode||'conquest',rounds:opt.rounds||0,goal:opt.goal||0,pace:[9,13,17][size],ec:[1,1.25,1.5][size],big:1,ports:1,port2:1,cap30:1,earn:1,w,turn:1,cur:0,rng:(seed+tries*7919)>>>0,nid:1,tiles:[],sites:{},units:[],over:null,
    players:defs.map((d,i)=>({id:i,name:d.name,ai:d.ai,bonus:(d.bonus||1)*(n===3&&i===1?1.2:1),age:1,food:16,ore:10,inn:[],mat:[0,0,0,0,0,0,0],st:{},dd:[],alive:true,sci:0,fac:d.fac??i,ch:0,inbox:[],pts:0,kills:0,nextStrike:0,seen:Array(w*w).fill(0)}))};
   for(let k=0;k<9;k++)rnd();
   const orb=i=>{const{x,y}=xy(i);return four?[i,ix(w-1-y,x),ix(w-1-x,w-1-y),ix(y,w-1-x)]:[i,ix(w-1-x,w-1-y)]};
@@ -405,7 +405,7 @@ function newGame(defs,seed,opt={}){const n=defs.length,size=opt.size||0,w=[48,72
   for(let k=2+ports;k<Math.max(B0,M0+ports);k++){if(k<B0)place('base',7,far,5,['inf','wolf',null,'inf'][k%4]);if(k-ports<M0)place('mine',7,far,4,['beast',null,'wolf'][k%3])}
   const mid=ix(w>>1,w>>1);if(!wet(mid)&&isPts()&&used.some(j=>dist(xy(j),xy(mid))<2))continue;if(!wet(mid)&&!S.sites[mid]&&!used.some(j=>dist(xy(j),xy(mid))<2)){S.tiles[mid]={t:'plain',fg:null,rg:0};S.sites[mid]={type:isPts()?'relic':'base',owner:-1,cp:isPts()?10:20};S.units.push({id:S.nid++,o:-1,role:'inf',age:2,hp:10,x:mid%w,y:mid/w|0,moved:true,acted:true})}
   const order=n===2?[0,1]:n===3?[0,1,2]:[0,1,2,3];
-  cs.forEach((c,k)=>{S.sites[c]={type:order[k]==null?'base':'cap',owner:order[k]==null?-1:k,cp:order[k]==null?20:60,lv:order[k]==null?1:2,b:[]}});
+  cs.forEach((c,k)=>{S.sites[c]={type:order[k]==null?'base':'cap',owner:order[k]==null?-1:k,cp:order[k]==null?20:30,lv:order[k]==null?1:2,b:[]}});
   for(const[a,b,f]of[[1,-1,'berry'],[-1,1,'berry'],[0,2,'berry']])set(ix(M+a,M+b),T=>{if(T.t==='plain')T.fg=f});
   r=spread(car,999,true);if(cs.some(c=>!r.D.has(c))||Object.keys(S.sites).some(i=>+i!==mid&&!r.D.has(+i)))continue;
   /* Roads tie every settlement and mine to the capitals, the same way for every seat */

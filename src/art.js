@@ -63,6 +63,11 @@ const UA={
  titan:[,,,,,,(r,T)=>{r(6,14,4,8,DSTEEL);r(14,14,4,8,DSTEEL);r(5,20,6,3,INK);r(13,20,6,3,INK);r(5,5,14,9,T.m);r(5,12,14,2,T.d);r(6,5,4,2,T.l);r(8,1,8,5,'#d9dde6');r(10,3,6,2,'#ff4d6d');r(1,5,4,10,'#c4c9d4');r(19,5,4,10,'#c4c9d4');r(1,14,4,3,INK);r(19,14,4,3,INK);r(10,8,4,3,'#5ff0d8')}],
  beast:[(r)=>{r(3,7,15,10,'#7c5140');r(4,5,10,3,'#8f604b');r(14,5,8,9,'#8f604b');r(15,3,6,3,'#5e3a2e');r(20,13,2,7,'#8f604b');r(19,8,1,2,INK);r(17,14,1,3,BONE);r(18,16,4,1,BONE);r(4,16,4,6,'#5e3a2e');r(12,16,4,6,'#5e3a2e');r(3,13,14,3,'#5e3a2e')}]};
 const cache={};
+/* Finished units are dimmed pixel by pixel: Safari on iPhone ignores canvas filters */
+const DIM=new WeakMap();
+function dimmed(c){let o=DIM.get(c);if(o)return o;o=mk(c.width,c.height);const x=o.getContext('2d');x.drawImage(c,0,0);const I=x.getImageData(0,0,o.width,o.height),d=I.data;
+ for(let i=0;i<d.length;i+=4){const l=.213*d[i]+.715*d[i+1]+.072*d[i+2];for(let k=0;k<3;k++)d[i+k]=(l*.55+d[i+k]*.45)*.55}
+ x.putImageData(I,0,0);DIM.set(c,o);return o}
 function unitSprite(u,flip){const k='u'+u.role+u.age+team(u.o).n+(flip?1:0);return cache[k]||(cache[k]=sprite(24,24,r=>UA[u.role][wild(u)?0:u.age-1](r,team(u.o)),flip))}
 const flag=(r,T,x,y)=>{r(x,y,1,9,BONE);r(x+1,y,6,4,T.m);r(x+1,y+3,6,1,T.d)};
 const hut=(r,T,x,y)=>{r(x+1,y+5,8,6,'#a87a4c');r(x,y+3,10,3,'#c99a5c');r(x+2,y+1,6,2,'#c99a5c');r(x+4,y,2,1,WOOD);r(x+4,y+7,3,4,INK);r(x+1,y+5,8,1,T.m)};
