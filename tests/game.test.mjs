@@ -61,3 +61,7 @@ test('a found deposit is marked only on your own side, and only while you need i
 test('a deposit you own is marked anywhere, until a unit that can mine stands on it',()=>{const G=new Function(engine+';return{newGame,addUnit,wanted,mySide,get S(){return S}}')();
  G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,P=S.players[0];P.age=3;P.seen.fill(1);S.units=[];const i=+Object.keys(S.sites).find(i=>S.sites[i].type==='vein'&&S.sites[i].k===3&&!G.mySide(0,+i)),s=S.sites[i];
  assert.ok(!G.wanted(0,i,s));s.owner=0;assert.ok(G.wanted(0,i,s));G.addUnit(0,'shock',3,i);assert.ok(G.wanted(0,i,s));/* an Axeman can't mine */S.units=[];G.addUnit(0,'inf',3,i);assert.ok(!G.wanted(0,i,s))});
+test('auto forage slightly prefers ore over food',()=>{const G=new Function(engine+';return{newGame,addUnit,autoStep,get S(){return S}}')();
+ G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,at=(x,y)=>y*S.w+x,run=(food,ore)=>{S.units=[];S.players[0].goals=[];for(let y=1;y<20;y++)for(let x=1;x<20;x++){S.tiles[at(x,y)]={t:'plain',fg:null,rg:0};delete S.sites[at(x,y)];S.players[0].seen[at(x,y)]=1}
+  S.tiles[at(10+food,10)].fg='berry';S.tiles[at(10-ore,10)].fg='scrap';const u=G.addUnit(0,'inf',1,at(10,10));u.auto=2;u.moved=u.acted=false;assert.ok(G.autoStep(u)&&u.acted);return u.x<10?'ore':'food'};
+ assert.deepEqual([run(1,1),run(1,2),run(2,3),run(1,3),run(2,1)],['ore','ore','ore','food','ore'])});

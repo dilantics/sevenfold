@@ -303,7 +303,7 @@ function workStep(u){const h=ix(u.x,u.y),at=S.sites[h];if(canCap(u)&&at.cp<cpMax
  if(open(h)){u.wk=h;return true}const F=spread(u,999,true);let g=null,b=1e9;for(const i of mySites(u.o,'mine','vein').map(Number)){const d=F.D.get(i);if(d!=null&&open(i)&&(i===u.wk?0:d)<b){b=i===u.wk?0:d;g=i}}
  if(g==null){delete u.wk;return false}u.wk=g;aiGo(u,g,F.P);if(ix(u.x,u.y)===h)return false;u.acted=u.moved=true;return true}
 /* Auto forage: collect the nearest ripe food or salvage it can reach this turn, otherwise work the nearest open mine or deposit. With neither it stays put and asks the player for orders. It keeps foraging from wherever it is moved */
-function forageStep(u){const P=S.players[u.o];let g=null,b=1e9;for(const[i,d]of reach(u).D){const t=S.tiles[i];if(t.fg&&t.rg<=0&&P.seen[i]&&!P.goals.includes(i)&&d<b){b=d;g=i}}
+function forageStep(u){const P=S.players[u.o];let g=null,b=1e9;for(const[i,d]of reach(u).D){const t=S.tiles[i];if(!t.fg||t.rg>0||!P.seen[i]||P.goals.includes(i))continue;const c=d-(FORAGE[t.fg].o?1.1:0);/* ore wins ties, and up to one tile farther */if(c<b){b=c;g=i}}
  if(g==null)return workStep(u);delete u.wk;P.goals.push(g);if(g!==ix(u.x,u.y))doMove(u,g);if(canForage(u))doForage(u);return true}
 /* Burn: clear trees or a berry bush for good, leaving open plains and a little food */
 const BURN=2,BURNCOST=[0,2],canBurn=u=>{const i=ix(u.x,u.y),t=S.tiles[i];return labors(u)&&!S.sites[i]&&(t.t==='forest'||t.fg==='berry'&&t.rg<=0)};
