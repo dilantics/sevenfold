@@ -58,3 +58,6 @@ test('a found deposit is marked only on your own side, and only while you need i
  const V=Object.keys(S.sites).map(Number).filter(i=>S.sites[i].type==='vein'&&S.sites[i].k===1),mine=V.filter(i=>G.mySide(0,i)),i=mine[0],s=S.sites[i],P=S.players[0];assert.ok(mine.length&&mine.length<V.length);
  S.units=[];P.seen.fill(0);assert.ok(!G.wanted(0,i,s));P.seen.fill(1);assert.ok(G.wanted(0,i,s));assert.ok(V.filter(j=>!mine.includes(j)).every(j=>!G.wanted(0,j,S.sites[j])));
  s.owner=0;assert.ok(G.wanted(0,i,s));G.addUnit(0,'inf',1,i);assert.ok(!G.wanted(0,i,s));S.units=[];P.mat[1]=G.MATNEED[1];assert.ok(!G.wanted(0,i,s));P.age=2;assert.ok(!G.wanted(0,i,s))}});
+test('a deposit you own is marked anywhere, until a unit that can mine stands on it',()=>{const G=new Function(engine+';return{newGame,addUnit,wanted,mySide,get S(){return S}}')();
+ G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,P=S.players[0];P.age=3;P.seen.fill(1);S.units=[];const i=+Object.keys(S.sites).find(i=>S.sites[i].type==='vein'&&S.sites[i].k===3&&!G.mySide(0,+i)),s=S.sites[i];
+ assert.ok(!G.wanted(0,i,s));s.owner=0;assert.ok(G.wanted(0,i,s));G.addUnit(0,'shock',3,i);assert.ok(G.wanted(0,i,s));/* an Axeman can't mine */S.units=[];G.addUnit(0,'inf',3,i);assert.ok(!G.wanted(0,i,s))});
