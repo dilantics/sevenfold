@@ -183,6 +183,11 @@ const pay=(p,c)=>{S.players[p].food-=c[0];S.players[p].ore-=c[1]};
 const MATS=[,'Copper','Iron','Saltpeter','Coal','Oil','Starstone'],MATNEED=[0,5,8,10,12,14,16];
 const siteName=s=>s.type==='vein'?MATS[s.k]+' deposit':SITE[s.type].n;
 /* A deposit stays hidden until its owner-to-be reaches the age that can use it */
+/* Where each seat's capital starts, and whether a tile is on player p's side: closer to their start than to any rival still in the game */
+const seat=k=>{const w=S.w,M={48:5,72:7}[w]||9,e=w-1-M;return S.players.length===2?[{x:M,y:M},{x:e,y:e}][k]:[{x:M,y:M},{x:e,y:M},{x:e,y:e},{x:M,y:e}][k]};
+const mySide=(p,i)=>{const q=xy(i),d=dist(q,seat(p));return S.players.every(r=>r.id===p||!r.alive||dist(q,seat(r.id))>d)};
+/* A found deposit of the material p needs next, on p's own side, that is not being worked for p yet */
+const wanted=(p,i,s)=>{const P=S.players[p];return!!s&&s.type==='vein'&&s.k===P.age&&!!P.seen[i]&&matOf(p)<MATNEED[P.age]&&!(s.owner===p&&veinRate(p,i)>0)&&mySide(p,i)};
 const hidden=(p,i)=>{const s=S.sites[i];return!!s&&s.type==='vein'&&s.k>S.players[p].age};
 const D_=(t,n,v)=>({t,n,v}),kinds=p=>(S.players[p].st.k||[]).length,seenPct=p=>Math.floor(S.players[p].seen.reduce((a,b)=>a+b,0)/S.players[p].seen.length*100),mine_=(p,f)=>S.units.filter(u=>u.o===p&&f(u)).length;
 const DEEDS=[null,
