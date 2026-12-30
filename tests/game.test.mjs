@@ -65,3 +65,8 @@ test('auto forage slightly prefers ore over food',()=>{const G=new Function(engi
  G.newGame([{name:'A',ai:false,fac:0},{name:'B',ai:true,fac:1}],5,{size:0});const S=G.S,at=(x,y)=>y*S.w+x,run=(food,ore)=>{S.units=[];S.players[0].goals=[];for(let y=1;y<20;y++)for(let x=1;x<20;x++){S.tiles[at(x,y)]={t:'plain',fg:null,rg:0};delete S.sites[at(x,y)];S.players[0].seen[at(x,y)]=1}
   S.tiles[at(10+food,10)].fg='berry';S.tiles[at(10-ore,10)].fg='scrap';const u=G.addUnit(0,'inf',1,at(10,10));u.auto=2;u.moved=u.acted=false;assert.ok(G.autoStep(u)&&u.acted);return u.x<10?'ore':'food'};
  assert.deepEqual([run(1,1),run(1,2),run(2,3),run(1,3),run(2,1)],['ore','ore','ore','food','ore'])});
+test('trading for a material needs a deposit of it, and costs more each age',()=>{const G=new Function(engine+';return{newGame,doTrade,canTrade,tradeRate,mySites,get S(){return S}}')();
+ G.newGame([0,1].map(fac=>({name:'P'+fac,ai:0,fac})),5,{size:0});const S=G.S,P=S.players[0],V=k=>Object.values(S.sites).find(s=>s.type==='vein'&&s.k===k&&s.owner!==0);P.ore=1000;
+ G.doTrade(0);assert.equal(P.ore,1000);V(2).owner=0;assert.equal(G.canTrade(0),false);V(1).owner=0;assert.equal(G.canTrade(0),true);G.doTrade(0);assert.deepEqual([P.ore,P.mat[1]],[970,1]);
+ P.ore=29;assert.equal(G.canTrade(0),false);assert.deepEqual([1,2,3,4,5,6].map(a=>(P.age=a,G.tradeRate(0))),[30,50,70,90,110,130]);
+ S.sites[G.mySites(0,'cap')[0]].b=['market'];assert.deepEqual([1,2,3,4,5,6].map(a=>(P.age=a,G.tradeRate(0))),[21,35,49,63,77,91])});

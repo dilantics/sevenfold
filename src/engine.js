@@ -201,8 +201,11 @@ const NEEDDEEDS=3;
 function deeds(p){const P=S.players[p];if(!S.earn||P.age>6)return[];P.dd=P.dd||[];return DEEDS[P.age].map((d,i)=>{const v=Math.min(d.n,d.v(p));if(v>=d.n)P.dd[i]=1;return{t:d.t,n:d.n,v:P.dd[i]?d.n:v,done:!!P.dd[i]}})}
 const matOf=p=>S.players[p].mat?.[S.players[p].age]||0;
 function ready(p){const c=ageCost(p);return!!c&&afford(p,c)&&(!S.earn||matOf(p)>=MATNEED[S.players[p].age]&&deeds(p).filter(d=>d.done).length>=NEEDDEEDS)}
-const tradeRate=p=>Math.round((12+8*S.players[p].age)*(mySites(p,'cap','base').some(i=>hasB(S.sites[i],'market'))?.7:1));
-function doTrade(p){const P=S.players[p];P.ore-=tradeRate(p);P.mat[P.age]=matOf(p)+1;EV.push({k:'trade',p})}
+/* Trading ore for the material needs a deposit of it in your hands, worked or not */
+const ownsVein=p=>mySites(p,'vein').some(i=>S.sites[i].k===S.players[p].age);
+const tradeRate=p=>Math.round((10+20*S.players[p].age)*(mySites(p,'cap','base').some(i=>hasB(S.sites[i],'market'))?.7:1));
+const canTrade=p=>ownsVein(p)&&S.players[p].ore>=tradeRate(p);
+function doTrade(p){if(!canTrade(p))return;const P=S.players[p];P.ore-=tradeRate(p);P.mat[P.age]=matOf(p)+1;EV.push({k:'trade',p})}
 function veinRate(p,i){const u=unitAt(i),P=S.players[p];return u&&u.o===p&&labors(u)?u.role==='mach'?2:1:P.age>5?1:0}
 const supply=p=>8+2*mySites(p,'cap','base').length+(has(p,'draft')?6:0);
 const count=p=>S.units.reduce((n,u)=>u.o===p?n+1+(u.cg?u.cg.length:0):n,0);
@@ -460,7 +463,7 @@ function aiStep(){const p=S.cur,P=S.players[p];if(S.over)return false;
  if(P.tt!==S.turn){P.tt=S.turn;P.goals=[];aiTalk(p,P);
   const jobs=Math.min(10,1+(P.age<6?mySites(p,'mine').length:0)+mySites(p,'vein').filter(i=>S.sites[i].k===P.age).length),L=S.units.filter(u=>u.o===p&&u.role==='inf'),w=L.filter(u=>u.lab);
   if(w.length>jobs)delete w[w.length-1].lab;else if(w.length<jobs){const n=L.filter(u=>!u.lab);if(n.length&&(!w.length||L.length>2))n[0].lab=1}}
- const c=ageCost(p);if(S.earn&&c&&P.ore>=c[1]+tradeRate(p)&&P.food>=c[0]*.6&&matOf(p)<MATNEED[P.age]){doTrade(p);return true}
+ const c=ageCost(p);if(S.earn&&c&&ownsVein(p)&&P.ore>=c[1]+tradeRate(p)&&P.food>=c[0]*.6&&matOf(p)<MATNEED[P.age]){doTrade(p);return true}
  if(ready(p)&&!(threat&&army<2)){doAdvance(p,rnd()*INN[P.age].length|0);return true}
  {const L=techs(p).filter(t=>techCost(t.a)<=(P.sci||0));if(L.length){L.sort((a,b)=>b.a-a.a);doResearch(p,L[rnd()*Math.min(3,L.length)|0].k);return true}}
  if(powerReady(p)&&S.units.filter(u=>u.o===p&&foes.some(f=>dist(f,u)<=3)).length>2){doPower(p);return true}

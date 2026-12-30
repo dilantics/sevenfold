@@ -284,8 +284,11 @@ const NEEDDEEDS=3;
 function deeds(p){const P=S.players[p];if(!S.earn||P.age>6)return[];P.dd=P.dd||[];return DEEDS[P.age].map((d,i)=>{const v=Math.min(d.n,d.v(p));if(v>=d.n)P.dd[i]=1;return{t:d.t,n:d.n,v:P.dd[i]?d.n:v,done:!!P.dd[i]}})}
 const matOf=p=>S.players[p].mat?.[S.players[p].age]||0;
 function ready(p){const c=ageCost(p);return!!c&&afford(p,c)&&(!S.earn||matOf(p)>=MATNEED[S.players[p].age]&&deeds(p).filter(d=>d.done).length>=NEEDDEEDS)}
-const tradeRate=p=>Math.round((12+8*S.players[p].age)*(mySites(p,'cap','base').some(i=>hasB(S.sites[i],'market'))?.7:1));
-function doTrade(p){const P=S.players[p];P.ore-=tradeRate(p);P.mat[P.age]=matOf(p)+1;EV.push({k:'trade',p})}
+/* Trading ore for the material needs a deposit of it in your hands, worked or not */
+const ownsVein=p=>mySites(p,'vein').some(i=>S.sites[i].k===S.players[p].age);
+const tradeRate=p=>Math.round((10+20*S.players[p].age)*(mySites(p,'cap','base').some(i=>hasB(S.sites[i],'market'))?.7:1));
+const canTrade=p=>ownsVein(p)&&S.players[p].ore>=tradeRate(p);
+function doTrade(p){if(!canTrade(p))return;const P=S.players[p];P.ore-=tradeRate(p);P.mat[P.age]=matOf(p)+1;EV.push({k:'trade',p})}
 function veinRate(p,i){const u=unitAt(i),P=S.players[p];return u&&u.o===p&&labors(u)?u.role==='mach'?2:1:P.age>5?1:0}
 const supply=p=>8+2*mySites(p,'cap','base').length+(has(p,'draft')?6:0);
 const count=p=>S.units.reduce((n,u)=>u.o===p?n+1+(u.cg?u.cg.length:0):n,0);
@@ -543,7 +546,7 @@ function aiStep(){const p=S.cur,P=S.players[p];if(S.over)return false;
  if(P.tt!==S.turn){P.tt=S.turn;P.goals=[];aiTalk(p,P);
   const jobs=Math.min(10,1+(P.age<6?mySites(p,'mine').length:0)+mySites(p,'vein').filter(i=>S.sites[i].k===P.age).length),L=S.units.filter(u=>u.o===p&&u.role==='inf'),w=L.filter(u=>u.lab);
   if(w.length>jobs)delete w[w.length-1].lab;else if(w.length<jobs){const n=L.filter(u=>!u.lab);if(n.length&&(!w.length||L.length>2))n[0].lab=1}}
- const c=ageCost(p);if(S.earn&&c&&P.ore>=c[1]+tradeRate(p)&&P.food>=c[0]*.6&&matOf(p)<MATNEED[P.age]){doTrade(p);return true}
+ const c=ageCost(p);if(S.earn&&c&&ownsVein(p)&&P.ore>=c[1]+tradeRate(p)&&P.food>=c[0]*.6&&matOf(p)<MATNEED[P.age]){doTrade(p);return true}
  if(ready(p)&&!(threat&&army<2)){doAdvance(p,rnd()*INN[P.age].length|0);return true}
  {const L=techs(p).filter(t=>techCost(t.a)<=(P.sci||0));if(L.length){L.sort((a,b)=>b.a-a.a);doResearch(p,L[rnd()*Math.min(3,L.length)|0].k);return true}}
  if(powerReady(p)&&S.units.filter(u=>u.o===p&&foes.some(f=>dist(f,u)<=3)).length>2){doPower(p);return true}
@@ -1166,7 +1169,7 @@ $('ageB').onclick=()=>{if(!mine())return;const p=S.cur,Q=P(),c=ageCost(p);if(!c)
 ageSheet()};
 function ageSheet(){taught.age=1;const p=S.cur,Q=P(),c=ageCost(p),ok=ready(p),n=Q.age+1,D=deeds(p),M=MATS[Q.age],got=D.filter(d=>d.done).length,k=Q.age;
  const bar=(img,name,v,need)=>`<div class="need${v>=need?' ok':''}">${img?`<img src="${img}" alt="">`:'<i></i>'}<span>${name}</span><b>${Math.floor(v)} / ${need}</b><u><s style="width:${Math.min(100,v/need*100)}%"></s></u></div>`;
- const b=sheet(`<h2>Unlock the ${age(n)}</h2>${S.earn?`<h3>Materials</h3><div class="needs">${bar(icon('food'),'Food',Q.food,c[0])}${bar(icon('ore'),'Ore',Q.ore,c[1])}${bar(matIcon(k),M,matOf(p),MATNEED[k])}</div>${matOf(p)<MATNEED[k]?`<p>Work a ${M.toLowerCase()} deposit with infantry, or trade ore at a steep price. ${Q.ore>c[1]?`You can spend ${Math.floor(Q.ore-c[1])} ore and still afford this age.`:Q.ore===c[1]?'You have exactly the ore this age needs.':`You are ${Math.ceil(c[1]-Q.ore)} ore short of what this age needs.`}</p><button data-t ${Q.ore>=tradeRate(p)?'':'disabled'}>Trade ${tradeRate(p)} ore for 1 ${M.toLowerCase()}</button>`:''}<h3>Deeds: ${Math.min(got,NEEDDEEDS)} of ${NEEDDEEDS}</h3><p>Finish any three. A finished deed stays finished.</p><div class="needs">${D.map(d=>bar('',d.t,d.v,d.n)).join('')}</div>`:`<p>${price(c)}</p>`}
+ const b=sheet(`<h2>Unlock the ${age(n)}</h2>${S.earn?`<h3>Materials</h3><div class="needs">${bar(icon('food'),'Food',Q.food,c[0])}${bar(icon('ore'),'Ore',Q.ore,c[1])}${bar(matIcon(k),M,matOf(p),MATNEED[k])}</div>${matOf(p)<MATNEED[k]?`<p>${ownsVein(p)?`Work your ${M.toLowerCase()} deposit with infantry, or trade ore at a steep price.`:`Capture a ${M.toLowerCase()} deposit first. Then work it with infantry, or trade ore for the rest at a steep price.`} ${Q.ore>c[1]?`You can spend ${Math.floor(Q.ore-c[1])} ore and still afford this age.`:Q.ore===c[1]?'You have exactly the ore this age needs.':`You are ${Math.ceil(c[1]-Q.ore)} ore short of what this age needs.`}</p><button data-t ${canTrade(p)?'':'disabled'}>${ownsVein(p)?`Trade ${tradeRate(p)} ore for 1 ${M.toLowerCase()}`:`Own a ${M.toLowerCase()} deposit to trade`}</button>`:''}<h3>Deeds: ${Math.min(got,NEEDDEEDS)} of ${NEEDDEEDS}</h3><p>Finish any three. A finished deed stays finished.</p><div class="needs">${D.map(d=>bar('',d.t,d.v,d.n)).join('')}</div>`:`<p>${price(c)}</p>`}
  <h3>Free technology</h3><p>${ok?'Everything is ready. Pick one to enter the '+age(n)+'.':'Pick one of these once everything above is done.'}</p><div class="pick">${INN[Q.age].map((x,i)=>`<button data-i="${i}" ${ok?'':'disabled'}><strong>${x.n}</strong><span>${x.d}</span></button>`).join('')}</div>
  <h3>New units</h3><div class="strip many"></div><p>${n===2?'Siege units arrive.':n===3?'Gunboats arrive, built at seaports.':n===4?'Landers arrive. Mines start to run half automatic.':n===5?'Aircraft, anti-air, cruisers, battleships and work machines arrive.':n===6?'Gunships, submarines and carriers arrive. Mines become fully automatic.':n===7?'Titans and star strikes arrive.':''}</p><button data-x>Close</button>`);
  const tr=b.querySelector('[data-t]');if(tr)tr.onclick=async()=>{if(busy)return;doTrade(p);await play();done();const y=SB.scrollTop;ageSheet();SB.scrollTop=y};
